@@ -3,8 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta http-equiv="refresh" content="1;url=https://xiaohongzu.pages.dev/" />
-  <title>正在前往最新版…</title>
+  <title>正在迁移至最新版…</title>
   <style>
     body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F6F7F9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#18181B;padding:24px;box-sizing:border-box}
     .card{max-width:340px;width:100%;background:#fff;border-radius:18px;padding:24px 20px;text-align:center;box-shadow:0 8px 28px rgba(15,23,42,.08)}
@@ -17,15 +16,63 @@
 <body>
   <div class="card">
     <h1>已升级至永久新地址</h1>
-    <p>正在为你自动跳转，如未自动跳转请轻点下方按钮：</p>
+    <p id="msg">正在同步旧版缓存并自动前往最新版…</p>
     <a id="go" href="https://xiaohongzu.pages.dev/">立即打开最新版 →</a>
     <div class="tip">若你从旧桌面图标打开，进入新版后可删掉旧图标，再重新「添加到主屏幕」即可永久使用。</div>
   </div>
   <script>
     (function () {
-      var target = "https://xiaohongzu.pages.dev/" + (location.search || "") + (location.hash || "");
+      var BASE = "https://xiaohongzu.pages.dev/";
+      var search = location.search || "";
+      var origHash = location.hash || "";
+      var target = BASE + search + origHash;
+
+      function encodeB64Url(str) {
+        var bytes = new TextEncoder().encode(str);
+        var bin = "";
+        for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      try {
+        if (typeof localStorage !== "undefined" && localStorage.length > 0) {
+          var tiers = [[], [], []];
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!k) continue;
+            if (k.indexOf("xhs27_pending_writes_v1") === 0 || k.indexOf("xhs_vault_v14_") === 0) tiers[0].push(k);
+            else if (k.indexOf("xhs_board_dev_") === 0) tiers[1].push(k);
+            else if (k.indexOf("xhs27_recent_") === 0 || k.indexOf("xhs27_log_") === 0) tiers[2].push(k);
+          }
+          var picked = {};
+          var count = 0;
+          var estSize = 32 + origHash.length;
+          var MAX_BYTES = 24000;
+          for (var t = 0; t < tiers.length; t++) {
+            for (var j = 0; j < tiers[t].length; j++) {
+              var key = tiers[t][j];
+              var val = localStorage.getItem(key);
+              if (typeof val !== "string" || !val) continue;
+              var addLen = key.length + val.length * 2 + 16;
+              if (estSize + addLen > MAX_BYTES) continue;
+              picked[key] = val;
+              estSize += addLen;
+              count++;
+            }
+          }
+          if (count > 0) {
+            var pkgStr = JSON.stringify({ h: origHash, k: picked });
+            var b64 = encodeB64Url(pkgStr);
+            if (b64.length <= 36000) {
+              target = BASE + search + "#_mig=" + b64;
+            }
+          }
+        }
+      } catch (e) {}
+
       var a = document.getElementById("go");
       if (a) a.href = target;
+
       try {
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.getRegistrations().then(function (rs) {
@@ -36,6 +83,7 @@
           caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
         }
       } catch (e) {}
+
       location.replace(target);
     })();
   </script>

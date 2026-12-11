@@ -1,4 +1,4 @@
-// Kill-switch SW: clear old GitHub Pages caches and hand off cleanly to permanent URL
+// Kill-switch SW v2: clear old GitHub caches, unregister, and reload same URL so index.html migrates localStorage -> xiaohongzu.pages.dev
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
@@ -7,7 +7,7 @@ self.addEventListener("activate", (event) => {
     await self.registration.unregister();
     const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const c of list) {
-      try { c.navigate("https://xiaohongzu.pages.dev/"); } catch (e) {}
+      try { c.navigate(c.url); } catch (e) {}
     }
   })());
 });
